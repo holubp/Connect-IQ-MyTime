@@ -361,7 +361,7 @@ class MyTimeView extends Ui.WatchFace {
 				draw_top_Cal(dc, xCal, yCal, actCal); 
 				 
 				draw_top_step(dc, stepX, stepY); 
-				if (AktiMonInfo.getInfo() has :floorsClimbed) { 
+				if (AktiMonInfo has :floorsClimbed) {
 					etaPlus = AktiMonInfo.floorsClimbed;
 					etaPlusGoal = AktiMonInfo.floorsClimbedGoal;
 					draw_top_Tr(dc, xTr, yTr);

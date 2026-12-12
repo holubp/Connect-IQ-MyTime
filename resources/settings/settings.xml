@@ -11,8 +11,8 @@
 		<listEntry value="2">@Strings.DK_Blau</listEntry>
 		<listEntry value="3">@Strings.Rot</listEntry>
 		<listEntry value="4">@Strings.DK_Rot</listEntry>
-		<listEntry value="5">@Strings.Grün</listEntry>
-		<listEntry value="6">@Strings.DK_Grün</listEntry>
+		<listEntry value="5">@Strings.Gruen</listEntry>
+		<listEntry value="6">@Strings.DK_Gruen</listEntry>
 		<listEntry value="7">@Strings.Orange</listEntry>
 		<listEntry value="8">@Strings.Gelb</listEntry>
 		<listEntry value="9">@Strings.Pink</listEntry>
@@ -138,8 +138,8 @@
 		<listEntry value="2">@Strings.DK_Blau</listEntry> 
 		<listEntry value="3">@Strings.Rot</listEntry>
 		<listEntry value="4">@Strings.DK_Rot</listEntry>
-		<listEntry value="5">@Strings.Grün</listEntry>
-		<listEntry value="6">@Strings.DK_Grün</listEntry>
+		<listEntry value="5">@Strings.Gruen</listEntry>
+		<listEntry value="6">@Strings.DK_Gruen</listEntry>
 		<listEntry value="7">@Strings.Orange</listEntry>
 		<listEntry value="8">@Strings.Gelb</listEntry>
 		<listEntry value="9">@Strings.Pink</listEntry>
@@ -157,8 +157,8 @@
 		<listEntry value="2">@Strings.DK_Blau</listEntry>
 		<listEntry value="3">@Strings.Rot</listEntry>
 		<listEntry value="4">@Strings.DK_Rot</listEntry>
-		<listEntry value="5">@Strings.Grün</listEntry>
-		<listEntry value="6">@Strings.DK_Grün</listEntry>
+		<listEntry value="5">@Strings.Gruen</listEntry>
+		<listEntry value="6">@Strings.DK_Gruen</listEntry>
 		<listEntry value="7">@Strings.Orange</listEntry>
 		<listEntry value="8">@Strings.Gelb</listEntry>
 		<listEntry value="9">@Strings.Pink</listEntry>

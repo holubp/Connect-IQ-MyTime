@@ -138,8 +138,9 @@ class MyTimeApp extends App.AppBase {
         return [new MyTimeView()];
     }
         
-	function onBackgroundData(data) {
-		//System.println("data: "+ data);
+	function onBackgroundData(payload) {
+		if (!(payload instanceof Lang.Array) || payload.size() != 4) { return; }
+		var data = payload as Lang.Array;
 		if (data[2] != null) {
 			if (data[2].toNumber() == 200) { //data 3 = responseCode des Wetters
 				Ast.setValue("WebWeatherCode", data[2]);

@@ -2,7 +2,7 @@ using Toybox.Background as Bg;
 using Toybox.Communications as Comm;
 using Toybox.System as Sys;
 using Toybox.Application.Storage as Ast;
-using Toybox.Time;
+using Toybox.Lang;
 
 (:background)
 class MyServiceDelegate extends Sys.ServiceDelegate {
@@ -33,7 +33,7 @@ class MyServiceDelegate extends Sys.ServiceDelegate {
 		}
 	}
 
-    function responseCallback1(responseCode, data) { 
+    function responseCallback1(responseCode as Lang.Number, data as Lang.Dictionary or Lang.String or Toybox.PersistedContent.Iterator or Null) as Void {
 		var url2 = "https://api.jawg.io/elevations?locations=" + lat + "," + lon + "&access-token=" + appid2;
 		var param2 = {}; 
 		var opt2 = {};
@@ -43,7 +43,7 @@ class MyServiceDelegate extends Sys.ServiceDelegate {
     	Code1 = responseCode;
 	}
 
-    function responseCallback2(responseCode, data) { 
+    function responseCallback2(responseCode as Lang.Number, data as Lang.Dictionary or Lang.String or Toybox.PersistedContent.Iterator or Null) as Void {
     	res2 = data;
     	Code2 = responseCode;
         Bg.exit([res1,res2,Code1,Code2]);
