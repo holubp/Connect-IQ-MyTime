@@ -30,7 +30,6 @@ jobs:
           python3 -B -m unittest discover -s ci -v
           python3 -c 'import sys, xml.etree.ElementTree as ET; [ET.parse(p) for p in sys.argv[1:]]' manifest.xml resources*/*/*.xml
       - name: Watch-face host regressions
-        if: hashFiles('tests/*.test.cjs') != ''
         run: node --test tests/*.test.cjs
       - name: Prepare Garmin SDK and device definitions
         run: bash ci/sdk.sh
@@ -40,8 +39,24 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.0-37 libsecret-1-0 libgtk-3-0 \
-            libusb-1.0-0 libudev1 libsm6 libxxf86vm1 libxkbcommon0 libjpeg-turbo8 xvfb xauth dbus-x11 fonts-dejavu-core
-          timeout --kill-after=10s 330s xvfb-run -a dbus-run-session -- bash ci/simulate.sh
+            libusb-1.0-0 libudev1 libsm6 libxxf86vm1 libxkbcommon0 libjpeg-turbo8 xvfb xauth scrot dbus-x11 fonts-dejavu-core
+          timeout --kill-after=10s 450s xvfb-run -a dbus-run-session -- bash ci/simulate.sh
+
+      - name: Save 7X Pro simulator screenshot
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: simulator
+          path: ${{ runner.temp }}/fenix7xpro.png
+          retention-days: 7
+          if-no-files-found: warn
+      - name: Save tested developer build and its symbols
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: fenix7xpro
+          path: sideload/
+          retention-days: 30
+          if-no-files-found: error
 
   sign:
     name: Sign store package
@@ -70,7 +85,7 @@ jobs:
 
   publish:
     name: Publish GitHub release
-    needs: sign
+    needs: [verify, sign]
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -79,6 +94,11 @@ jobs:
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: signed-iq
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: contains(env.RELEASE_TAG, '-rc.')
+        with:
+          name: fenix7xpro
+          path: sideload
       - name: Verify tag and attach package and checksum
         env:
           GH_TOKEN: ${{ github.token }}
@@ -86,5 +106,13 @@ jobs:
           file="MyTime-${RELEASE_TAG#v}.iq"
           sha256sum -c "$file.sha256"
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/tags%2F$RELEASE_TAG" --jq .sha)" = "$GITHUB_SHA"
+          args=(--generate-notes)
+          if [[ "$RELEASE_TAG" == *-rc.* ]]; then
+            (cd sideload && sha256sum -c SHA256SUMS)
+            name="MT${GITHUB_SHA:0:6}"
+            name=${name^^}
+            args=(--prerelease --notes "This candidate improves handling of missing sensor data, offline updates and sleep transitions. For fēnix 7X Pro (006-B4376-00), copy only $name.prg to GARMIN/APPS. Keep the matching .prg.debug.xml and SHA256SUMS. For crashes, save GARMIN/APPS/LOGS/CIQ_LOG.YML and CIQ_LOG.BAK and report this tag and installation method. The signed .iq is for manual upload to the existing MyTime listing after testing. It contains separate debug maps and a numeric Garmin version without the RC suffix. See the [test instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#testing-on-a-fenix-7x-pro)."
+              "sideload/$name.prg" "sideload/$name.prg.debug.xml" sideload/SHA256SUMS)
+          fi
           gh release create "$RELEASE_TAG" "$file" "$file.sha256" --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --title "MyTime ${RELEASE_TAG#v}" --generate-notes
+            --verify-tag --title "MyTime ${RELEASE_TAG#v}" "${args[@]}"

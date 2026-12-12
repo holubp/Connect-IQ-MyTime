@@ -20,9 +20,11 @@ def application(root):
 def prepare(root, tag):
     app = application(root)
     old = app.attrib["version"]
-    if not re.fullmatch(rf"v{VERSION}\.{VERSION}\.{VERSION}", tag or f"v{old}"):
-        raise ValueError("Release tag must be vMAJOR.MINOR.PATCH")
-    version = tag[1:] if tag else old
+    if not re.fullmatch(rf"{VERSION}\.{VERSION}\.{VERSION}", old):
+        raise ValueError("Invalid manifest version")
+    if tag and not re.fullmatch(rf"v{VERSION}\.{VERSION}\.{VERSION}(-rc\.[1-9][0-9]*)?", tag):
+        raise ValueError("Release tag must be vMAJOR.MINOR.PATCH with an optional -rc.N suffix")
+    version = tag[1:].split("-")[0] if tag else old
     if tag:
         manifest = root / "manifest.xml"
         data = manifest.read_bytes()
@@ -31,6 +33,17 @@ def prepare(root, tag):
             raise ValueError("Missing or ambiguous application version")
         manifest.write_bytes(data.replace(before, f'version="{version}"'.encode()))
     return version
+
+
+def verify_symbols(path):
+    """Require usable source maps for foreground and background code."""
+    required = {('MyTimeView.mc', 'onUpdate'), ('MyTimeApp.mc', 'onBackgroundData'),
+                ('MyTimeBG.mc', 'onTemporalEvent')}
+    for row in ET.parse(path).findall('./pcToLineNum/entry'):
+        if int(row.get('pc', '0')) > 0 and int(row.get('lineNum', '0')) > 0:
+            required.discard((Path(row.get('filename', '')).name, row.get('symbol')))
+    if required:
+        raise ValueError(f"Missing crash symbols in {path} for {sorted(required)}")
 
 
 def verify(root, unpacked):
@@ -50,7 +63,10 @@ def verify(root, unpacked):
         expected.update(part["number"] for part in parts)
     if {p.get("partNumber") for p in products} != expected or len(products) != len(expected):
         raise ValueError("Export does not match all manifest devices and hardware variants")
+    if "006-B4376-00" not in expected:
+        raise ValueError("Missing fēnix 7X Pro target")
     for product in products:
+        verify_symbols(unpacked / product.attrib["partNumber"] / "debug.xml")
         for field in ("filename", "settings"):
             path = (unpacked / product.get(field, "")).resolve()
             if not path.is_relative_to(unpacked.resolve()) or not path.is_file() or not path.stat().st_size:
@@ -62,8 +78,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", default="")
     parser.add_argument("--verify", type=Path)
+    parser.add_argument("--symbols", type=Path)
     args = parser.parse_args()
-    if args.verify:
+    if args.symbols:
+        verify_symbols(args.symbols)
+    elif args.verify:
         verify(Path.cwd(), args.verify)
     else:
         print(prepare(Path.cwd(), args.tag))

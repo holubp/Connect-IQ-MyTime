@@ -6,7 +6,7 @@ mode=${1:?expected check or release}
 tag=${2:-}
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-version=$(python3 ci/ciq.py --tag "$tag")
+python3 ci/ciq.py --tag "$tag"
 case "$mode" in
   check)
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 2>"$work/keygen.log" |
@@ -33,10 +33,21 @@ python3 ci/ciq.py --verify "$work/unpacked"
 
 if [[ "$mode" == release ]]; then
   mkdir dist
+  version=${tag#v}
   mv bin/MyTime.iq "dist/MyTime-$version.iq"
   (cd dist && sha256sum "MyTime-$version.iq" > "MyTime-$version.iq.sha256")
 else
-  for device in fenix6s fenix6 fenix6xpro; do
+  # The watch receives a normal developer build, never a unit-test executable.
+  # Keep the companion map from this exact compiler invocation.
+  name="MT${GITHUB_SHA:0:6}"
+  name=${name^^}
+  [[ "$name" =~ ^MT[0-9A-F]{6}$ ]]
+  monkeyc -f monkey.jungle -d fenix7xpro -o "bin/$name.prg" -y "$work/key.der"
+  python3 ci/ciq.py --symbols "bin/$name.prg.debug.xml"
+  mkdir sideload
+  cp "bin/$name.prg" "bin/$name.prg.debug.xml" sideload/
+  (cd sideload && sha256sum "$name.prg" "$name.prg.debug.xml" > SHA256SUMS)
+  for device in fenix6s fenix6 fenix6xpro fenix7xpro; do
     monkeyc -f monkey.jungle -d "$device" -t -o "bin/$device.prg" -y "$work/key.der"
   done
 fi

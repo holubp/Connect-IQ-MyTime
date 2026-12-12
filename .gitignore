@@ -2,5 +2,6 @@ bin
 build*
 connect-iq-export/*.iq
 dist/
+sideload/
 *.der
 *.pem
