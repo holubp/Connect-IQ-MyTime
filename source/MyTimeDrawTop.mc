@@ -2,7 +2,7 @@ using Toybox.Graphics as Gc;
 using Toybox.Application.Storage as Ast;
 using Toybox.Math;
 
-function draw_top_dist(dc, xDist, yDist) {
+function draw_top_dist(dc, xDist, yDist, dist) {
 	dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT);
 	//Distanz
 	dc.drawText(xDist - 11, yDist, Gc.FONT_XTINY, dist, Gc.TEXT_JUSTIFY_RIGHT | Gc.TEXT_JUSTIFY_VCENTER);
@@ -23,19 +23,18 @@ function draw_top_dist(dc, xDist, yDist) {
 
 function draw_top_Cal(dc, xCal, yCal, actCal) {
 	//Kalorien
-	if (calView == 0){
-		dc.drawText(xCal, yCal, Gc.FONT_XTINY, kalo, Gc.TEXT_JUSTIFY_RIGHT | Gc.TEXT_JUSTIFY_VCENTER);
-	} else {
-		dc.drawText(xCal, yCal, Gc.FONT_XTINY, actCal, Gc.TEXT_JUSTIFY_RIGHT | Gc.TEXT_JUSTIFY_VCENTER);
-	}
+	dc.drawText(xCal, yCal, Gc.FONT_XTINY, actCal, Gc.TEXT_JUSTIFY_RIGHT | Gc.TEXT_JUSTIFY_VCENTER);
 	dc.drawText(xCal + 7, yCal, Gc.FONT_XTINY, "cal", Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
 }
 
-function draw_top_step(dc, stepX, stepY) {
+function draw_top_step(dc, stepX, stepY, schritte, schritteGoal) {
 	//Schritte
 	dc.drawText(stepX, stepY, Gc.FONT_XTINY, schritte, Gc.TEXT_JUSTIFY_RIGHT | Gc.TEXT_JUSTIFY_VCENTER);
 	dc.setPenWidth(4);
-	var proSchritte = schritte.toFloat() / schritteGoal.toFloat() * 100;
+	var proSchritte = 0;
+	if (schritteGoal != null && schritteGoal > 0) {
+		proSchritte = schritte.toFloat() / schritteGoal.toFloat() * 100;
+	}
 	dc.drawArc(r, r, r - 3, 1, 168, 163);
 	dc.drawArc(r, r, r - 3, 1, 162, 157);
 	dc.drawArc(r, r, r - 3, 1, 156, 151);
@@ -68,7 +67,7 @@ function draw_top_step(dc, stepX, stepY) {
 	dc.fillCircle(stepX + 8, stepY, 3);
 }
 
-function draw_top_Tr(dc, xTr, yTr) {
+function draw_top_Tr(dc, xTr, yTr, etaPlus, etaPlusGoal) {
 	//Etagen plus
 	dc.drawText(xTr + 17, yTr - 6, Gc.FONT_XTINY, etaPlus, Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
 	dc.drawLine(xTr - 3, yTr, xTr, yTr);
@@ -84,7 +83,10 @@ function draw_top_Tr(dc, xTr, yTr) {
 	dc.drawLine(xTr + 3, yTr - 12, xTr + 3, yTr - 8);
 	//Treppenfortschritt
 	dc.setPenWidth(4);
-	var proTreppen = Math.round(etaPlus.toFloat() / etaPlusGoal.toFloat() * 100).toNumber();
+	var proTreppen = 0;
+	if (etaPlusGoal != null && etaPlusGoal > 0) {
+		proTreppen = Math.round(etaPlus.toFloat() / etaPlusGoal.toFloat() * 100).toNumber();
+	}
 	dc.drawArc(r, r, r - 3, 0, 12, 17);
 	dc.drawArc(r, r, r - 3, 0, 18, 23);
 	dc.drawArc(r, r, r - 3, 0, 24, 29);
@@ -103,27 +105,21 @@ function draw_top_Tr(dc, xTr, yTr) {
 function draw_top_Hoe(dc, xHoe, yHoe) {
 	//Höhe aus GPS-Lage oder API
 	//Symbol
-	dc.setAntiAlias(true);
+	if (dc has :setAntiAlias) { dc.setAntiAlias(true); }
 	var poly5 = [[xHoe, yHoe + 1],[xHoe + 3, yHoe - 6],[xHoe + 7, yHoe - 3],[xHoe + 13, yHoe - 12],[xHoe + 18, yHoe + 1]];
 	dc.fillPolygon(poly5);
 	dc.setColor(MyTimeBg, MyTimeBg);
 	var poly6 = [[xHoe + 10, yHoe - 4],[xHoe + 13, yHoe - 9],[xHoe + 14, yHoe - 5]];
 	dc.fillPolygon(poly6);
 	dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT);
-	dc.setAntiAlias(false);
-	var H; //Variable fürs Display
-	if (Ast.getValue("alti")) {
-		if (Ast.getValue("WebHCode")) {
-			if (Ast.getValue("WebHCode") == 200) {
-				H = Ast.getValue("WebH").toNumber();
-				//if (Ast.getValue("tempUnits").equals("imperial")){H=(H*3.281).toNumber();}
-				dc.drawText(xHoe + 24, yHoe - 5, Gc.FONT_XTINY, H, Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
-			} else {
-				H = Ast.getValue("alti").toNumber(); //Wenn es keinen Höhenkorrektur Key hat, dann die GPS Höhe
-				//if (Ast.getValue("tempUnits").equals("imperial")){H=(H*3.281).toNumber();}
-				H = H.toString() + "*";
-				dc.drawText(xHoe + 24, yHoe - 5, Gc.FONT_XTINY, H, Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
-			}
-		}
-	}			
+	if (dc has :setAntiAlias) { dc.setAntiAlias(false); }
+	var height = Ast.getValue("WebH");
+	if (hasServiceKey(appid2) && Ast.getValue("WebHCode") == 200 && isNumeric(height)) {
+		height = height.toNumber();
+	} else {
+		height = Ast.getValue("alti");
+		if (!isNumeric(height)) { return; }
+		height = height.toNumber().toString() + "*";
+	}
+	dc.drawText(xHoe + 24, yHoe - 5, Gc.FONT_XTINY, height, Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
 }

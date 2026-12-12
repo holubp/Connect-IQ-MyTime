@@ -159,7 +159,9 @@ function draw_bpm(dc, heaX, heaY, hr, birth, Datum, schnarch, oxyMess) {
 		dc.drawLine(graveX + 24,graveY + 14,graveX + 24,graveY + 25);
 		//Inschriften
 		dc.drawText(graveX,graveY - 16, FT_RIP, "R.I.P", Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-		dc.drawText(graveX - 4,graveY - 1, FT_ForeTemp, birth, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
+		if (birth != null) {
+			dc.drawText(graveX - 4,graveY - 1, FT_ForeTemp, birth, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
+		}
 		dc.drawText(graveX + 1,graveY + 12, FT_ForeTemp,"- " +  Datum.year, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
 		//Dreckpunkte
 		dc.drawPoint(graveX - 27, graveY + 30);

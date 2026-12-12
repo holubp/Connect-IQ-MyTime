@@ -2,86 +2,73 @@ using Toybox.Graphics as Gc;
 using Toybox.Time;
 using Toybox.Time.Gregorian;
 using Toybox.Math;
-//using Toybox.System;
 
-function draw_moon(dc, xMond, yMond) {
+// Retain only the interval. Rebuild the table on first use, rollover or clock correction.
+var previousMoon = null;
+var nextMoon = null;
 
-	//Der erste VM muss immer kleiner sein als Heute
+function findMoonInterval(now) {
 	var arrMond = [1673046472, 1675621711, 1678192818, 1680755668, 1683308040, 1685850101, 1688384318, 1690914696, 1693445733, 1695981449, 1698524640, 1701076576, 1703637190, 1706205237, 1708777822, 1711350016, 1713916135, 1716472385, 1719018468, 1721557024, 1724091944, 1726626864, 1729164381, 1731706108, 1734253298, 1736807211, 1739368399, 1741935275, 1744503732, 1747068952, 1749627825, 1752179802, 1754726098, 1757268529, 1759808853, 1762348755, 1764890040, 1767434570, 1769983750, 1772537869, 1775095914, 1777656186, 1780217107, 1782777395, 1785335737, 1787890706, 1790441337, 1792987904, 1795532009, 1798075689, 1800620238, 1803165814, 1805712223, 1808260024, 1810810735, 1813365854, 1815925488, 1818487715, 1821049406, 1823608015, 1826162750, 1828714122, 1831262579, 1833807820, 1836349559, 1838888791, 1841428130, 1843970921, 1846519841, 1849075782, 1851637649, 1854203093, 1856769435, 1859334008, 1861894105, 1864447410, 1866993009, 1869531978, 1872067001, 1874601442, 1877138532, 1879680937, 1882230665, 1884788951, 1887355647, 1889928171, 1892501184, 1895068455, 1897625981, 1900173382, 1902712793, 1905247140, 1907779252, 1910311910, 1912848255, 1915391866, 1917946002, 1920511810, 1923086419, 1925663142, 1928234764, 1930796970, 1933348870, 1935891583, 1938427102, 1940958072, 1943487926, 1946020821, 1948561062, 1951111952, 1953674299, 1956245572, 1958820740, 1961394184, 1963961168, 1966518571, 1969065423, 1971603142, 1974135083, 1976665600, 1979199005, 1981738678, 1984286513, 1986842930, 1989407216, 1991977441, 1994549834, 1997119032, 1999680153, 2002231141, 2004773302, 2007310050, 2009845222, 2012381877, 2014921915, 2017466514, 2020016815, 2022573861, 2025137397, 2027704721, 2030271331, 2032833228, 2035388660, 2037938056, 2040482944, 2043024997, 2045565739, 2048106719, 2050649657, 2053196183, 2055747222, 2058302515, 2060860833, 2063420735, 2065981035, 2068540598, 2071098004, 2073651799, 2076201321, 2078747321, 2081291578, 2083835754, 2086380509, 2088925756, 2091471740, 2094019759, 2096571705, 2099128744, 2101690122, 2104253121, 2106814496, 2109372243, 2111926097, 2114476503, 2117023435, 2119566476, 2122105999, 2124644019, 2127183833, 2129728780, 2132280893, 2134840145, 2137404687, 2139971777, 2142538500, 2145101903, 2147659182L, 2150208549L, 2152750160L, 2155286145L, 2157819796L, 2160354615L, 2162893678L, 2165439392L, 2167993448L, 2170556495L, 2173127215L, 2175701409L, 2178272715L, 2180835537L, 2183387682L, 2185930348L, 2188466383L, 2190998843L, 2193530591L, 2196064581L, 2198604195L, 2201152979L, 2203713358L, 2206284557L, 2208861446L, 2211436463L, 2214003554L, 2216560283L, 2219107053L, 2221645606L, 2224178338L, 2226708317L, 2229239360L, 2231775747L, 2234321371L, 2236878350L, 2239445725L, 2242019463L, 2244594055L, 2247164327L, 2249726418L, 2252278322L, 2254820301L, 2257354828L, 2259885859L, 2262417809L, 2264954539L, 2267498588L, 2270050912L, 2272611214L, 2275178245L, 2277749374L, 2280320134L, 2282885293L, 2285441275L, 2287987741L, 2290527176L, 2293063317L, 2295599636L, 2298138481L, 2300681139L, 2303228542L, 2305781775L, 2308341454L, 2310906355L, 2313472959L, 2316036995L, 2318595614L, 2321148228L, 2323695847L, 2326240001L, 2328782118L, 2331323526L, 2333865697L, 2336410245L, 2338958483L, 2341510847L, 2344066726L, 2346624976L, 2349184543L, 2351744496L, 2354303608L, 2356860240L, 2359412980L, 2361961581L, 2364507211L, 2367051604L, 2369595907L, 2372140335L, 2374684955L, 2377230706L, 2379779519L, 2382333322L, 2384892609L, 2387455634L, 2390019068L, 2392579847L, 2395136588L, 2397689330L, 2400238253L, 2402783032L, 2405323591L, 2407861239L, 2410398890L, 2412940174L, 2415488074L, 2418043779L, 2420606335L, 2423173251L, 2425741441L, 2428307700L, 2430868853L, 2433422362L, 2435967392L, 2438505289L, 2441039039L, 2443572264L, 2446108400L, 2448650280L, 2451200022L, 2453758894L, 2456326660L, 2458900477L, 2461474596L, 2464042428L, 2466599857L, 2469146633L, 2471685148L, 2474218604L, 2476750054L, 2479282403L, 2481818798L, 2484362761L, 2486917466L, 2489483940L, 2492059121L, 2494636114L, 2497207613L, 2499769365L, 2502320649L, 2504862793L, 2507397975L, 2509928945L, 2512459141L, 2514992629L, 2517533563L, 2520085042L, 2522647650L];
-
-	var vm = arrMond[0];
-	var vmOld = 0;
-	var vmPhase = 0;
-	var m = 0;
-
-	for (m = 1; m < arrMond.size(); m = m + 1 ) {
-		vm = arrMond[m];
-		vmOld = arrMond[m-1];
-		var now = new Time.Moment(Time.now().value());
-		var now1 = now.value();
-		if (vm > now1) {
-			//System.println("vm = " + vm.toString() + ", now1 = " + now1.toString() + ", m = " + m.toString());
-			var nowDays = now1.toFloat() / 86400; //Den heutigen Tag berechnen, in Tagen
-			var vmOldDays = vmOld.toFloat() / 86400; //Letzter Vollmond in Tagen
-			var vmDays = vm.toFloat() / 86400;
-			var lunaDiff = vmDays - vmOldDays - 29.530589;
-			//System.println(lunaDiff);
-			vmPhase = (nowDays - vmOldDays) / (29.530589 + lunaDiff);
-			vmPhase = Math.round(vmPhase * 1000) / 1000;
-			break;
+	if (now < arrMond[0]) { return false; }
+	for (var i = 1; i < arrMond.size(); i++) {
+		if (arrMond[i] > now) {
+			previousMoon = arrMond[i - 1];
+			nextMoon = arrMond[i];
+			return true;
 		}
 	}
-	if (vmPhase == 0.0) { vmPhase = 1;} //Wenn Null dann auf Eins setzen
-	
-	var KlHalbaxe = 99.0; //Die Default-Unsinnige-Grösse der kleinen Halbachse der Ellipse
-	
-	if (vmPhase < 0.5) {
-		KlHalbaxe = Math.cos(vmPhase * 2 * Math.PI);
-	} else {
-		KlHalbaxe = Math.cos(vmPhase * 2 * Math.PI) * (-1);
-	}				
-	if (m < arrMond.size()) {
-		dc.setColor(0xffff00, Gc.COLOR_TRANSPARENT); //Gelb
-		if (vmPhase <= 0.005) {  //Zeit des wirklichen Vollmonds hervorheben ca. 8 Std
-			dc.setPenWidth(2);
-			dc.fillCircle(xMond, yMond, 11);
-			dc.setColor(Gc.COLOR_BLACK, Gc.COLOR_TRANSPARENT);
-			dc.drawText(xMond + 1, yMond,  Gc.FONT_XTINY, "F" , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-		} else if (vmPhase <= 0.25) {
-			dc.fillCircle(xMond, yMond, 10);
-			dc.setColor(MyTimeBg, Gc.COLOR_TRANSPARENT);
-			dc.fillRectangle(xMond, yMond - 10, 11, 21);
-			dc.setColor(0xffff00, Gc.COLOR_TRANSPARENT);
-			dc.fillEllipse(xMond, yMond, KlHalbaxe.abs() * 10, 10);
-		} else if (vmPhase <= 0.490) {
-			dc.fillCircle(xMond, yMond, 10);
-			dc.setColor(MyTimeBg, Gc.COLOR_TRANSPARENT);
-			dc.fillRectangle(xMond, yMond - 10, 11, 21);
-			dc.fillEllipse(xMond, yMond, KlHalbaxe.abs() * 10, 10);
-		} else if (vmPhase <= 0.505) { 
-			dc.drawCircle(xMond, yMond, 11);
-			dc.drawText(xMond + 1, yMond,  Gc.FONT_XTINY, "E" , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-		} else if (vmPhase <= 0.75) {
-			dc.fillCircle(xMond, yMond, 10);
-			dc.setColor(MyTimeBg, Gc.COLOR_TRANSPARENT);
-			dc.fillRectangle(xMond - 11, yMond - 10, 12, 21);
-			dc.fillEllipse(xMond, yMond, KlHalbaxe.abs() * 10, 10);
-		} else if (vmPhase <= 0.990) {
-			dc.fillCircle(xMond, yMond, 10);
-			dc.setColor(MyTimeBg, Gc.COLOR_TRANSPARENT);
-			dc.fillRectangle(xMond - 11, yMond - 10, 12, 21);
-			dc.setColor(0xffff00, Gc.COLOR_TRANSPARENT);
-			dc.fillEllipse(xMond, yMond, KlHalbaxe.abs() * 10, 10); 
-		} else if (vmPhase <= 1.00) { 
-			dc.setPenWidth(2);
-			dc.fillCircle(xMond, yMond, 11);
-			dc.setColor(Gc.COLOR_BLACK, Gc.COLOR_TRANSPARENT);
-			dc.drawText(xMond + 1, yMond,  Gc.FONT_XTINY, "F" , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-		}
-		dc.setPenWidth(1);
-		dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT);
+	return false;
+}
 
-		var vmTxt = Gregorian.info(new Time.Moment(vm), Time.FORMAT_SHORT).day.toString();
-		dc.drawText(xMond + 22, yMond - 1,  FT_ForeTemp, vmTxt , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
+function draw_moon(dc, xMond, yMond, now) {
+	if (previousMoon == null || now < previousMoon || now >= nextMoon) {
+		if (!findMoonInterval(now)) { return; }
 	}
+	// Subtract timestamps before converting to Float to preserve the interval.
+	var vmPhase = (now - previousMoon).toFloat() / (nextMoon - previousMoon);
+	vmPhase = Math.round(vmPhase * 1000) / 1000.0;
+	var KlHalbaxe = Math.cos(vmPhase * 2 * Math.PI).abs() * 10;
+
+	dc.setColor(0xffff00, Gc.COLOR_TRANSPARENT); //Gelb
+	if (vmPhase <= 0.005) {  //Zeit des wirklichen Vollmonds hervorheben ca. 8 Std
+		dc.setPenWidth(2);
+		dc.fillCircle(xMond, yMond, 11);
+		dc.setColor(Gc.COLOR_BLACK, Gc.COLOR_TRANSPARENT);
+		dc.drawText(xMond + 1, yMond,  Gc.FONT_XTINY, "F" , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
+	} else if (vmPhase <= 0.25) {
+		dc.fillCircle(xMond, yMond, 10);
+		dc.setColor(MyTimeBg, Gc.COLOR_TRANSPARENT);
+		dc.fillRectangle(xMond, yMond - 10, 11, 21);
+		dc.setColor(0xffff00, Gc.COLOR_TRANSPARENT);
+		dc.fillEllipse(xMond, yMond, KlHalbaxe, 10);
+	} else if (vmPhase <= 0.490) {
+		dc.fillCircle(xMond, yMond, 10);
+		dc.setColor(MyTimeBg, Gc.COLOR_TRANSPARENT);
+		dc.fillRectangle(xMond, yMond - 10, 11, 21);
+		dc.fillEllipse(xMond, yMond, KlHalbaxe, 10);
+	} else if (vmPhase <= 0.505) {
+		dc.drawCircle(xMond, yMond, 11);
+		dc.drawText(xMond + 1, yMond,  Gc.FONT_XTINY, "E" , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
+	} else if (vmPhase <= 0.75) {
+		dc.fillCircle(xMond, yMond, 10);
+		dc.setColor(MyTimeBg, Gc.COLOR_TRANSPARENT);
+		dc.fillRectangle(xMond - 11, yMond - 10, 12, 21);
+		dc.fillEllipse(xMond, yMond, KlHalbaxe, 10);
+	} else if (vmPhase <= 0.990) {
+		dc.fillCircle(xMond, yMond, 10);
+		dc.setColor(MyTimeBg, Gc.COLOR_TRANSPARENT);
+		dc.fillRectangle(xMond - 11, yMond - 10, 12, 21);
+		dc.setColor(0xffff00, Gc.COLOR_TRANSPARENT);
+		dc.fillEllipse(xMond, yMond, KlHalbaxe, 10);
+	} else if (vmPhase <= 1.00) {
+		dc.setPenWidth(2);
+		dc.fillCircle(xMond, yMond, 11);
+		dc.setColor(Gc.COLOR_BLACK, Gc.COLOR_TRANSPARENT);
+		dc.drawText(xMond + 1, yMond,  Gc.FONT_XTINY, "F" , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
+	}
+	dc.setPenWidth(1);
+	dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT);
+
+	var vmTxt = Gregorian.info(new Time.Moment(nextMoon), Time.FORMAT_SHORT).day.toString();
+	dc.drawText(xMond + 22, yMond - 1,  FT_ForeTemp, vmTxt , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
 }

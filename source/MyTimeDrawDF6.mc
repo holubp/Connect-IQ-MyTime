@@ -14,8 +14,8 @@ function draw_bmi(dc, kg, cm, xBMI, yBMI) {
 	dc.drawRoundedRectangle(xBMI, yBMI + 5, 15, 4, 2);
 	dc.drawPoint(xBMI + 5, yBMI - 3);
 	dc.drawPoint(xBMI + 8, yBMI - 4);
-	if (kg != null && cm != null) { //Nur wenn die nötigen Angaben vorhanden sind
-		cm = cm / 100; //cm in Meter
+	if (kg != null && kg > 0 && cm != null && cm > 0) { //Nur wenn die nötigen Angaben vorhanden sind
+		cm = cm.toFloat() / 100; //cm in Meter
 		var bmi = kg / cm / cm;
 		if (bmi < 16) {dc.setColor(Gc.COLOR_PURPLE, Gc.COLOR_TRANSPARENT);}
 		else if(bmi >= 16 && bmi <= 16.9) {dc.setColor(Gc.COLOR_DK_BLUE, Gc.COLOR_TRANSPARENT);}
@@ -33,7 +33,7 @@ function draw_bmi(dc, kg, cm, xBMI, yBMI) {
 
 function draw_wind(dc, xWind, yWind) {
 	//Richtungs-Symbol
-	if (Ast.getValue("WebWindDeg")) {
+	if (hasServiceKey(appid1) && isNumeric(Ast.getValue("WebWindDeg"))) {
 		var WebWindDeg = Ast.getValue("WebWindDeg").toNumber() - 50 - 180;
 		if (WebWindDeg < 0) {WebWindDeg = WebWindDeg + 360;} //Die Richtung um 180 Grad drehen
 //		if (WebWindDeg == 0) { //Bei Windstille wird ein Punkt gezeichnet
@@ -71,11 +71,12 @@ function draw_wind(dc, xWind, yWind) {
 		//}
 	}
 	//Text
-	if (Ast.getValue("WebWindSpeed")) {
+	var units = Ast.getValue("tempUnits");
+	if (hasServiceKey(appid1) && isNumeric(Ast.getValue("WebWindSpeed")) && units instanceof Lang.String) {
 		var WebWindSpeed = (Ast.getValue("WebWindSpeed") - 50); //-50 ist ein Wert den ich beim Speichern dazuzähle aus irgendwelchen Gründen
-		if (Ast.getValue("tempUnits").equals("metric")){WebWindSpeed = WebWindSpeed * 3.6;}//Aus owm kommt meterprosekunde oder milesperhour
+		if (units.equals("metric")){WebWindSpeed = WebWindSpeed * 3.6;}//Aus owm kommt meterprosekunde oder milesperhour
 		WebWindSpeed = WebWindSpeed.toNumber();
-		if (Ast.getValue("tempUnits").equals("metric")){
+		if (units.equals("metric")){
 			dc.drawText(xWind + 16, yWind, Gc.FONT_SYSTEM_XTINY, WebWindSpeed.toString() + " km/h", Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
 		} else {
 			dc.drawText(xWind + 16, yWind, Gc.FONT_SYSTEM_XTINY, WebWindSpeed.toString() + " mph", Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
@@ -86,7 +87,7 @@ function draw_wind(dc, xWind, yWind) {
 }
 
 function draw_sun(dc, xSun, ySun) {
-	if (Ast.getValue("WebSunrise") && Ast.getValue("WebSunset")) {
+	if (hasServiceKey(appid1) && isTimestamp(Ast.getValue("WebSunrise")) && isTimestamp(Ast.getValue("WebSunset"))) {
 		//Symbol
 		dc.fillCircle(xSun, ySun, 5);
 		dc.drawLine(xSun + 7, ySun, xSun + 9, ySun);
@@ -127,9 +128,9 @@ function draw_sun(dc, xSun, ySun) {
 }
 
 function draw_press(dc, xPress, yPress) {
-	if (Ast.getValue("WebPressure") ) { //&& Ast.getValue("WebHumidity")
-		var WebPress = Ast.getValue("WebPressure");
-		var WebHumi = Ast.getValue("WebHumidity");
+	var WebPress = Ast.getValue("WebPressure");
+	var WebHumi = Ast.getValue("WebHumidity");
+	if (hasServiceKey(appid1) && isNumeric(DF6_Stat <= 10 ? WebPress : WebHumi)) {
 		if (DF6_Stat <= 10) {
 			//Druck
 			dc.drawCircle(xPress, yPress, 7);

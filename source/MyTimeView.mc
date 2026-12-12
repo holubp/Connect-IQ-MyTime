@@ -20,13 +20,6 @@ var r;
 var FT_ForeTemp;
 var FT_RIP;
 
-//Einzelne Variablen, konnte ich nicht weitergeben...
-var dist;
-var kalo;
-var schritte;
-var schritteGoal;
-var etaPlus;
-var etaPlusGoal;
 //Datenfeld 6 Status
 var DF6_Stat = 1;
 //Koordiatenberechnungen
@@ -112,34 +105,32 @@ class MyTimeView extends Ui.WatchFace {
 		[[170,173],[180,188],[190,203]] //BT Digi 45 
 	];
 	
-	function getLastPos() {	
-		//Falls eine Höhe aus GPS der Uhr, dann diese hier auslesen. Ansonsten kann es leere Höhen geben
-		alti = Ac.getActivityInfo().altitude.toNumber();
-		if (alti != null) {
-			Ast.setValue("alti", alti);
+	function getLastPos() {
+		var altitude = Ac.getActivityInfo().altitude;
+		if (altitude != null) {
+			Ast.setValue("alti", altitude.toNumber());
 		}
-		var hf = W.getCurrentConditions();
-    	if(hf != null) {
-			var GarminWeathLati = hf.observationLocationPosition.toDegrees()[0];
-			var GarminWeathLongi = hf.observationLocationPosition.toDegrees()[1];
-			Ast.setValue("lastLong", GarminWeathLongi);
-			Ast.setValue("lastLat", GarminWeathLati);
-		}	
+		var conditions = W.getCurrentConditions();
+		if (conditions != null && conditions.observationLocationPosition != null) {
+			var position = conditions.observationLocationPosition.toDegrees();
+			Ast.setValue("lastLat", position[0]);
+			Ast.setValue("lastLong", position[1]);
+		}
 	}
-	
+
 	function timerCallback() {
 		Ui.requestUpdate();
 	}
 	
 	//Herzschlag
-	function getHeartRate(dc) {
-		var hr = "";
-		var hrGet = Activity.getActivityInfo().currentHeartRate;
-		if (hrGet != null && hrGet < 250 && hrGet > 40) {hr = hrGet.toString();}
-		else {hr = "";}
-		return hr;
+	function getHeartRate(activity) {
+		var hr = activity.currentHeartRate;
+		if (hr != null && hr < 250 && hr > 40) {
+			return hr.toString();
+		}
+		return "";
 	}
-	
+
 	//Koordinatenberechnung
 	function Koord() { 
 		Winkel = Winkel - 90; //Null bei Garmin ist bei 3 Uhr
@@ -192,6 +183,100 @@ class MyTimeView extends Ui.WatchFace {
     function onShow() {
     }
 
+	function drawCurrentWeather(dc) {
+		if (Ast.getValue("WebWeatherCode") != 200) { return; }
+		var WebTemp = Ast.getValue("WebTemp");
+		var WebOrt = Ast.getValue("WebOrt");
+		var icon = Ast.getValue("WebIcon");
+		var timestamp = Ast.getValue("WebWeatherTR");
+		if (!isNumeric(WebTemp) || !(WebOrt instanceof Lang.String) || !isTimestamp(timestamp)
+				|| !(icon instanceof Lang.String) || icon.length() < 2) { return; }
+
+		var ortLen = dc.getTextWidthInPixels(WebOrt,Gc.FONT_XTINY); //Anz Pixel des Titels auslesen
+		var OrtLenMax = 100; //100 Pixel ist die lesbare Weite beim WebOrt für 240er
+		if (ModelTyp == 1) {
+			OrtLenMax = 110;
+		} else if (ModelTyp == 2) {
+			OrtLenMax = 120;
+		} else if (ModelTyp == 3) {
+			OrtLenMax = 86;
+		}
+		if (ortLen > OrtLenMax && schnarch == false) {
+			if (ortCount > 8) { // 1.5 Sek.(8 * 0.2) warten, dann die Laufschrift starten
+				dc.drawText(4 - ortCount + 8, r, Gc.FONT_XTINY, WebOrt, Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
+			} else {
+				dc.drawText(4, r, Gc.FONT_XTINY, WebOrt, Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
+			}
+			if (ortLen - OrtLenMax <= ortCount - 8) {
+				ortCount = 0;
+			} else {
+				ortCount = ortCount + 2; //4 Pixel nach links, damit der Text schneller läuft
+			}
+		} else {
+			dc.drawText(OrtLenMax + 4, r, Gc.FONT_XTINY, WebOrt, Gc.TEXT_JUSTIFY_RIGHT | Gc.TEXT_JUSTIFY_VCENTER);
+			//Differenz mit Animation füllen
+			for (var i = 0; i <= (OrtLenMax - ortLen - 8) / 2; i = i + 1) {
+				zufall = Math.rand() % 7 + 1;
+				dc.drawLine(4 + i * 2, r, 4 + i * 2, r - zufall);
+				dc.drawLine(4 + i * 2, r, 4 + i * 2, r + zufall);
+			}
+		}
+		dc.setColor(MyTimeBg, MyTimeBg); //Farbiges Rechteck um den Text zu überblenden
+		dc.fillRectangle(OrtLenMax + 6, r - 10, 62, 20); //116, r - 10, 62, 20);
+		dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT);
+		dc.drawText(OrtLenMax + 48, r, Gc.FONT_XTINY, WebTemp.toNumber() + "°", Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
+		drawWeatherIcon(dc, icon.substring(0, 2), r, r);
+
+		var age = Time.now().value() - timestamp;
+		var pos = arrPos[29][ModelTyp];
+		if (age <= 3600) {
+			dc.setColor(Gc.COLOR_GREEN, Gc.COLOR_TRANSPARENT);
+			dc.fillCircle(pos[0], pos[1], 2);
+		} else if (age <= 7200) {
+			dc.setColor(Gc.COLOR_ORANGE, Gc.COLOR_TRANSPARENT);
+			dc.fillCircle(pos[0], pos[1], 3);
+		} else {
+			dc.setColor(Gc.COLOR_RED, Gc.COLOR_TRANSPARENT);
+			dc.fillCircle(pos[0], pos[1], 4);
+		}
+		dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT);
+	}
+
+	function drawForecast(dc, days, imperial) {
+		// Garmin already caches the forecast. Index 0 is today.
+		var shown = false;
+		var align = Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER;
+		for (var i = 0; days != null && i < 3 && i + 1 < days.size(); i++) {
+			var day = days[i + 1];
+			if (day == null) { continue; }
+			var low = day.lowTemperature;
+			var high = day.highTemperature;
+			var icon = forecastIcon(day.condition);
+			var pos = arrPos[20 + i][ModelTyp];
+			if (low != null) {
+				if (imperial) { low = low * 9 / 5 + 32; }
+				dc.drawText(pos[0], pos[1], FT_ForeTemp, low, align);
+				shown = true;
+			}
+			if (high != null) {
+				pos = arrPos[23 + i][ModelTyp];
+				if (imperial) { high = high * 9 / 5 + 32; }
+				dc.drawText(pos[0], pos[1], FT_ForeTemp, high, align);
+				shown = true;
+			}
+			if (icon != null) {
+				pos = arrPos[26 + i][ModelTyp];
+				drawWeatherIcon(dc, icon, pos[0] + (icon.equals("01") ? 1 : 0), pos[1]);
+				shown = true;
+			}
+		}
+		if (!shown) {
+			dc.drawText(arrPos[21][ModelTyp][0], arrPos[21][ModelTyp][1], Gc.FONT_SYSTEM_XTINY, "no data", align);
+			dc.drawText(arrPos[27][ModelTyp][0], arrPos[27][ModelTyp][1], Gc.FONT_SYSTEM_XTINY, "from", align);
+			dc.drawText(arrPos[24][ModelTyp][0], arrPos[24][ModelTyp][1], Gc.FONT_SYSTEM_XTINY, "Garmin", align);
+		}
+	}
+
     // Update the view
     function onUpdate(dc) {
     
@@ -201,27 +286,17 @@ class MyTimeView extends Ui.WatchFace {
         var DevStat = Sys.getDeviceSettings();
         var AktiMonInfo = AM.getInfo();
         var SysStat = Sys.getSystemStats();
-        var ProfInfo = UP.getProfile();
         //Einzelne Infos        
         var AnzAlarm = DevStat.alarmCount;
         var battStat = SysStat.battery.toNumber();
         var telConn = DevStat.phoneConnected;
         var AnzNach = DevStat.notificationCount;
-        schritte = AktiMonInfo.steps;
-        schritteGoal = AktiMonInfo.stepGoal;
-		kalo = AktiMonInfo.calories;
-		dist = AktiMonInfo.distance / 10000;
-		var cm = ProfInfo.height.toFloat();
-		var kg = ProfInfo.weight.toFloat() / 1000;
-		var birth = ProfInfo.birthYear;
-		var gender = ProfInfo.gender;
 		var ampm = DevStat.is24Hour;
 		var dndSys = DevStat.doNotDisturb;
 		var arrWTag = [d1,d2,d3,d4,d5,d6,d7];
 		var arrMonat = [m1,m2,m3,m4,m5,m6,m7,m8,m9,m10,m11,m12];
 		var yMoveBar = 99;
 		var wMoveBar = 99;
-		var oxyMess = Ac.getActivityInfo().currentOxygenSaturation;
 		
 		if (dndSys == true && dnd == true) {
 			//Bei DnD wird nur ein Mond gezeichnet
@@ -234,8 +309,8 @@ class MyTimeView extends Ui.WatchFace {
         	return;
 		} else {		
 			//FG- und BG-Farbe nach Sonnenuntergang tauschen 
-			if (sw == true) {
-				if (Ast.getValue("WebSunrise") && Ast.getValue("WebSunset")) {
+			if (sw == true && hasServiceKey(appid1)) {
+				if (isTimestamp(Ast.getValue("WebSunrise")) && isTimestamp(Ast.getValue("WebSunset"))) {
 					var swSunriseMom = new Time.Moment(Ast.getValue("WebSunrise"));
 					var swSunsetMom = new Time.Moment(Ast.getValue("WebSunset"));  
 					var swNow = new Time.Moment(Time.now().value());
@@ -296,7 +371,6 @@ class MyTimeView extends Ui.WatchFace {
 					var Heute = Monat + " " + Tag+ ". " + WTag;
 					dc.drawText(arrPos[2][ModelTyp][0],arrPos[2][ModelTyp][1],  Gc.FONT_SMALL, Heute, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
 				}
-				var Jahr = Lang.format("$1$", [Datum.year]);
 				//Zeit
 				var Jetzt = Stunde + ":" + Minute; 
 				dc.drawText(arrPos[3][ModelTyp][0],arrPos[3][ModelTyp][1],  Gc.FONT_SYSTEM_NUMBER_MILD, Jetzt, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
@@ -325,7 +399,14 @@ class MyTimeView extends Ui.WatchFace {
 				}
 				draw_mess(dc, mX, mY, AnzNach);
 		        //Herzschlag auslesen
-				var hr = getHeartRate(dc);
+				var activity = Ac.getActivityInfo();
+				var hr = getHeartRate(activity);
+				var oxyMess = null;
+				if (oxy && (activity has :currentOxygenSaturation)) {
+					oxyMess = activity.currentOxygenSaturation;
+				}
+				var profile = UP.getProfile();
+				var birth = profile.birthYear;
 				var heaX = arrPos[9][ModelTyp][0];
 				var heaY = arrPos[9][ModelTyp][1];
 				draw_bpm(dc, heaX, heaY, hr, birth, Datum, schnarch, oxyMess);
@@ -335,8 +416,9 @@ class MyTimeView extends Ui.WatchFace {
 				draw_ala(dc, alX, alY, AnzAlarm);
 						
 				//Obere Hälfte, mit gelaufenen KM, Schritte, Kalorien, Geschlecht usw
-				dist = dist.toFloat() / 10;
-				dist = dist.format("%.1f");
+				var cm = profile.height;
+				var kg = profile.weight;
+				if (kg != null) { kg = kg.toFloat() / 1000; }
 				var xDist = arrPos[11][ModelTyp][0];
 				var yDist = arrPos[11][ModelTyp][1];
 				var xCal = arrPos[12][ModelTyp][0];
@@ -348,24 +430,28 @@ class MyTimeView extends Ui.WatchFace {
 				var xHoe = arrPos[15][ModelTyp][0];
 				var yHoe = arrPos[15][ModelTyp][1];
 				
-				draw_top_dist(dc, xDist, yDist); 
-				
-   				var restCalories = 0;
-				if (gender == 0) { //Frau   
-					restCalories = (-197.6) - 6.116 * (Jahr.toNumber() - birth.toNumber()) + 7.628 * cm + 12.2 * kg;
-				} else { //Mann
-					restCalories = 5.2 - 6.116 * (Jahr.toNumber() - birth.toNumber()) + 7.628 * cm + 12.2 * kg;
+				if (AktiMonInfo.distance != null) {
+					var km = (AktiMonInfo.distance / 10000).toFloat() / 10;
+					draw_top_dist(dc, xDist, yDist, km.format("%.1f"));
 				}
-				restCalories = Math.round((Stunde.toNumber() * 60 + Minute.toNumber()) * restCalories / 1440 ).toNumber();
-				var actCal = kalo - restCalories;
-				draw_top_Cal(dc, xCal, yCal, actCal); 
-				 
-				draw_top_step(dc, stepX, stepY); 
-				if (AktiMonInfo has :floorsClimbed) {
-					etaPlus = AktiMonInfo.floorsClimbed;
-					etaPlusGoal = AktiMonInfo.floorsClimbedGoal;
-					draw_top_Tr(dc, xTr, yTr);
-				} 
+				if (AktiMonInfo.calories != null) {
+					if (calView == 0) {
+						draw_top_Cal(dc, xCal, yCal, AktiMonInfo.calories);
+					} else if (birth != null && profile.gender != null && cm != null && cm > 0 && kg != null && kg > 0) {
+						var restCalories = (profile.gender == 0 ? -197.6 : 5.2)
+							- 6.116 * (Datum.year - birth) + 7.628 * cm + 12.2 * kg;
+						restCalories = Math.round((Datum.hour * 60 + Datum.min) * restCalories / 1440).toNumber();
+						draw_top_Cal(dc, xCal, yCal, AktiMonInfo.calories - restCalories);
+					}
+				}
+				if (AktiMonInfo.steps != null) {
+					draw_top_step(dc, stepX, stepY, AktiMonInfo.steps, AktiMonInfo.stepGoal);
+				}
+				if ((AktiMonInfo has :floorsClimbed) && AktiMonInfo.floorsClimbed != null) {
+					var goal = null;
+					if (AktiMonInfo has :floorsClimbedGoal) { goal = AktiMonInfo.floorsClimbedGoal; }
+					draw_top_Tr(dc, xTr, yTr, AktiMonInfo.floorsClimbed, goal);
+				}
 				draw_top_Hoe(dc, xHoe, yHoe); 
 				
 				//Datenfeld 6 = DF6		
@@ -392,179 +478,17 @@ class MyTimeView extends Ui.WatchFace {
 				DF6_Stat = DF6_Stat + 1;
 		
 				//Wetter 
-				if (appid1.equals("")) { //Hier gehts nur rein, wenn ein openweathermap vorhanden ist
+				if (!hasServiceKey(appid1)) {
 					dc.drawText(r, r, Gc.FONT_XTINY, "No Openweathermap-Key!", Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
 				} else {
-					if (Ast.getValue("WebWeatherCode")) { //Sobald der WebRequest dieses Feld erzeugt hat
-						if (Ast.getValue("WebWeatherCode") != null) {
-							if (Ast.getValue("WebWeatherCode") == 200) { //Falls erfolgreich
-								//Aktuelles Wetter Temp und Ort
-								var WebTemp = Ast.getValue("WebTemp");
-								var WebOrt = Ast.getValue("WebOrt");
-								var	ortLen = dc.getTextWidthInPixels(WebOrt,Gc.FONT_XTINY); //Anz Pixel des Titels auslesen
-								var OrtLenMax = 100; //100 Pixel ist die lesbare Weite beim WebOrt für 240er
-								if (ModelTyp == 1) {
-									OrtLenMax = 110;
-								} else if (ModelTyp == 2) {
-									OrtLenMax = 120;
-								} else if (ModelTyp == 3) {
-									OrtLenMax = 86;
-								}
-								if (ortLen > OrtLenMax && schnarch == false) { 
-									if (ortCount > 8) { // 1.5 Sek.(8 * 0.2) warten, dann die Laufschrift starten
-										dc.drawText(4 - ortCount + 8, r, Gc.FONT_XTINY, WebOrt, Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
-									} else {
-										dc.drawText(4, r, Gc.FONT_XTINY, WebOrt, Gc.TEXT_JUSTIFY_LEFT | Gc.TEXT_JUSTIFY_VCENTER);
-									}
-									if (ortLen - OrtLenMax <= ortCount - 8) {
-									//Hier noch 2 Sek. Pause einfügen, aber wie???	
-										ortCount = 0;
-									} else {
-										ortCount = ortCount + 2; //4 Pixel nach links, damit der Text schneller läuft
-									}
-								} else {
-									dc.drawText(OrtLenMax + 4, r, Gc.FONT_XTINY, WebOrt, Gc.TEXT_JUSTIFY_RIGHT | Gc.TEXT_JUSTIFY_VCENTER);
-									//Differenz mit Animation füllen
-									for (var i = 0; i <= (OrtLenMax - ortLen - 8) / 2; i = i + 1) {
-										zufall = Math.rand() % 7 + 1;
-										dc.drawLine(4 + i * 2, r, 4 + i * 2, r - zufall);
-										dc.drawLine(4 + i * 2, r, 4 + i * 2, r + zufall);
-									}
-								}
-								dc.setColor(MyTimeBg, MyTimeBg); //Farbiges Rechteck um den Text zu überblenden
-								dc.fillRectangle(OrtLenMax + 6, r - 10, 62, 20); //116, r - 10, 62, 20); 
-								dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT); 
-								dc.drawText(OrtLenMax + 48, r, Gc.FONT_XTINY, WebTemp.toNumber() + "°", Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-								//Icon des aktuellen Wetters
-								var WebIcon = Ast.getValue("WebIcon");
-								var xI = r; 
-								var yI = r; 
-								WebIcon = WebIcon.substring(0,2);
-								//System.println(WebIcon);
-								if (WebIcon.equals("01")) { 
-									draw_icon_01(dc,xI,yI);
-								} else if (WebIcon.equals("02")) { 
-									draw_icon_02(dc,xI,yI);
-								} else if (WebIcon.equals("03")) {
-									draw_icon_03(dc,xI,yI);
-								} else if (WebIcon.equals("04")) {
-									draw_icon_04(dc,xI,yI);
-								} else if (WebIcon.equals("09")) {
-									draw_icon_09(dc,xI,yI);
-								} else if (WebIcon.equals("10")) {
-									draw_icon_10(dc,xI,yI);
-								} else if (WebIcon.equals("11")) {
-									draw_icon_11(dc,xI,yI);
-								} else if (WebIcon.equals("13")) {
-									draw_icon_13(dc,xI,yI);
-								} else if (WebIcon.equals("50")) {
-									draw_icon_50(dc,xI,yI);
-								}
-								dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT); 
-							}
-						}
-					}
-					
-					var df = W.getDailyForecast();
-					if(df != null) {
-						if (Ast.getValue("WebForeD1T")) {
-							//Tag 1
-							var WebForeD1T = Ast.getValue("WebForeD1T");
-							if (System.getDeviceSettings().temperatureUnits == 1){WebForeD1T = (WebForeD1T * 9/5) + 32;}
-							dc.drawText(arrPos[20][ModelTyp][0], arrPos[20][ModelTyp][1], FT_ForeTemp, WebForeD1T, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-							//Tag 2
-							var WebForeD2T = Ast.getValue("WebForeD2T");
-							if (System.getDeviceSettings().temperatureUnits == 1){WebForeD2T = (WebForeD2T * 9/5) + 32;}
-							dc.drawText(arrPos[21][ModelTyp][0], arrPos[21][ModelTyp][1], FT_ForeTemp, WebForeD2T, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-							//Tag 3
-							var WebForeD3T = Ast.getValue("WebForeD3T");
-							if (System.getDeviceSettings().temperatureUnits == 1){WebForeD3T = (WebForeD3T * 9/5) + 32;}
-							dc.drawText(arrPos[22][ModelTyp][0], arrPos[22][ModelTyp][1], FT_ForeTemp, WebForeD3T, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-						}
-						if (Ast.getValue("WebForeD1T1")) {
-							//Tag 1
-							var WebForeD1T1 = Ast.getValue("WebForeD1T1");
-							if (System.getDeviceSettings().temperatureUnits == 1){WebForeD1T1 = (WebForeD1T1 * 9/5) + 32;}
-							dc.drawText(arrPos[23][ModelTyp][0], arrPos[23][ModelTyp][1], FT_ForeTemp, WebForeD1T1, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-							//Tag 2
-							var WebForeD2T1 = Ast.getValue("WebForeD2T1");
-							if (System.getDeviceSettings().temperatureUnits == 1){WebForeD2T1 = (WebForeD2T1 * 9/5) + 32;}
-							dc.drawText(arrPos[24][ModelTyp][0], arrPos[24][ModelTyp][1], FT_ForeTemp, WebForeD2T1, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-							//Tag 3
-							var WebForeD3T1 = Ast.getValue("WebForeD3T1");
-							if (System.getDeviceSettings().temperatureUnits == 1){WebForeD3T1 = (WebForeD3T1 * 9/5) + 32;}
-							dc.drawText(arrPos[25][ModelTyp][0], arrPos[25][ModelTyp][1], FT_ForeTemp, WebForeD3T1, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-						}
-						
-						//Icons der 3 Tage, egal von wo
-						if (Ast.getValue("WebForeD1I")) {
-							var WebForeD1I = Ast.getValue("WebForeD1I");
-							var WebForeD2I = Ast.getValue("WebForeD2I");
-							var WebForeD3I = Ast.getValue("WebForeD3I");
-							var arrIcon = [
-								[WebForeD1I, arrPos[26][ModelTyp][0], arrPos[26][ModelTyp][1]],
-								[WebForeD2I, arrPos[27][ModelTyp][0], arrPos[27][ModelTyp][1]],
-								[WebForeD3I, arrPos[28][ModelTyp][0], arrPos[28][ModelTyp][1]] 
-							];
-							for (var i = 0; i < 3; i = i + 1) { 
-								if (arrIcon[i][0].equals("01")) { 
-									arrIcon[i][1] = arrIcon[i][1] + 1;
-									arrIcon[i][2] = arrIcon[i][2];
-									draw_icon_01(dc,arrIcon[i][1],arrIcon[i][2]);
-								} else if (arrIcon[i][0].equals("02")) {
-									draw_icon_02(dc,arrIcon[i][1],arrIcon[i][2]);
-								} else if (arrIcon[i][0].equals("03")) {
-									draw_icon_03(dc,arrIcon[i][1],arrIcon[i][2]);
-								} else if (arrIcon[i][0].equals("04")) {
-									draw_icon_04(dc,arrIcon[i][1],arrIcon[i][2]);
-								} else if (arrIcon[i][0].equals("09")) {
-									draw_icon_09(dc,arrIcon[i][1],arrIcon[i][2]);
-								} else if (arrIcon[i][0].equals("10")) {
-									draw_icon_10(dc,arrIcon[i][1],arrIcon[i][2]);
-								} else if (arrIcon[i][0].equals("11")) {
-									draw_icon_11(dc,arrIcon[i][1],arrIcon[i][2]);
-								} else if (arrIcon[i][0].equals("13")) {
-									draw_icon_13(dc,arrIcon[i][1],arrIcon[i][2]);
-								} else if (arrIcon[i][0].equals("50")) {
-									draw_icon_50(dc,arrIcon[i][1],arrIcon[i][2]);
-								}
-								dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT); 
-							}	
-						}
-					} else {
-						dc.drawText(arrPos[21][ModelTyp][0], arrPos[21][ModelTyp][1], Gc.FONT_SYSTEM_XTINY, "no data", Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-						dc.drawText(arrPos[27][ModelTyp][0], arrPos[27][ModelTyp][1], Gc.FONT_SYSTEM_XTINY, "from", Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-						dc.drawText(arrPos[24][ModelTyp][0], arrPos[24][ModelTyp][1], Gc.FONT_SYSTEM_XTINY, "Garmin", Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
-					}
-					
-					//Aktualität der positiven Webabfragen, Ampel
-					var xAmp = arrPos[29][ModelTyp][0];
-					var yAmp = arrPos[29][ModelTyp][1];
-					if (Ast.getValue("WebWeatherCode") ){ 
-						if (Ast.getValue("WebWeatherCode") != null ){ 
-							if (Ast.getValue("WebWeatherCode") == 200 ){ 
-								//Zeitdifferenz zu den geglückten Abfragen für die Ampel
-								var WebWeatherTR = Ast.getValue("WebWeatherTR"); //Letzte erfolgreiche Antwort
-								var diffWeather = Time.now().value() - WebWeatherTR;
-								if (diffWeather <= 3600 ){//Grösser 1 Std. Orange
-									dc.setColor(Gc.COLOR_GREEN, Gc.COLOR_TRANSPARENT);
-									dc.fillCircle(xAmp, yAmp, 2);
-								} else if (diffWeather > 7200 ){//Grösser 2 Std Rot
-									dc.setColor(Gc.COLOR_RED, Gc.COLOR_TRANSPARENT);
-									dc.fillCircle(xAmp, yAmp, 4);
-								} else if (diffWeather > 3600 ){//Sonst Grün
-									dc.setColor(Gc.COLOR_ORANGE, Gc.COLOR_TRANSPARENT);
-									dc.fillCircle(xAmp, yAmp, 3);
-								}
-							}
-						}
-					} dc.setColor(MyTimeFg, Gc.COLOR_TRANSPARENT);
+					drawCurrentWeather(dc);
+					drawForecast(dc, W.getDailyForecast(), DevStat.temperatureUnits == 1);
 				}
-		
+
 		 		//Mond
 		 		var xMond = arrPos[31][ModelTyp][0];
 		 		var yMond = arrPos[31][ModelTyp][1];
-		 		draw_moon(dc, xMond, yMond); 
+				draw_moon(dc, xMond, yMond, Zeit.value());
 		 		
 		 		//Deko und Überschrift
 				dc.setColor(mainCol, Gc.COLOR_TRANSPARENT);
@@ -733,7 +657,10 @@ class MyTimeView extends Ui.WatchFace {
 					//Text setzen
 					var stdTextH = arrPos[32][ModelTyp][0]; 
 					var minTextH = arrPos[32][ModelTyp][1];
-					if (minText.equals("Haubi") || minText.equals("Es isch")) {
+					if (!(minText instanceof Lang.String) || !(stdText instanceof Lang.String)
+							|| !(vorText instanceof Lang.String)) {
+						dc.drawText(r, r, Gc.FONT_NUMBER_THAI_HOT, Stunde + ":" + Minute, Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
+					} else if (minText.equals("Haubi") || minText.equals("Es isch")) {
 						stdTextH = stdTextH - 20;
 						minTextH = minTextH + 20;
 						dc.drawText(r, minTextH,  Gc.FONT_LARGE, minText , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
@@ -749,10 +676,6 @@ class MyTimeView extends Ui.WatchFace {
 					dc.drawText(r, r,  Gc.FONT_NUMBER_THAI_HOT, Stunde + ":" + Minute , Gc.TEXT_JUSTIFY_CENTER | Gc.TEXT_JUSTIFY_VCENTER);
 
 				} else if (lowPowView == 0) { //Analoge Anzeige, bzw Stundenzeiger
-					if (anaDigSet.length() != 2) {anaDigSet = "33";}
-					if (anaCenSet.length() != 2) {anaCenSet = "48";}
-					if (anaZeigSet.length() != 6) {anaZeigSet = "865433";}
-					if (anaOutSet.length() != 6) {anaOutSet = "326424";}
 					//Zeiger
 					if (anaZeig == 0) { //Simple Line
 						dc.setPenWidth(anaZeigSet.substring(1, 2).toNumber()); 
