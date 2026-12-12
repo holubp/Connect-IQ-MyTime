@@ -39,7 +39,10 @@ cover 240, 260 and 280 pixel displays. These tests check layout selection
 and clock hand coordinates. It then starts the 7X Pro USB build and saves a
 screenshot. Check appearance, memory use and battery performance on a watch.
 
-The SDK and device archive are pinned by SHA-256 in `ci/sdk.sh`. To run
+The SDK and device archive are pinned by SHA-256 in `ci/sdk.sh`. The simulator
+also needs the device fonts. `ci/fonts.sh` extracts only the required fēnix
+bitmap fonts from a pinned [Connect IQ tester](https://github.com/matco/connectiq-tester)
+layer. The signing job does not use this layer. To run
 the package checks locally, use `python3 -B -m unittest discover -s ci -v`.
 Run `ci/export.sh` only in a disposable checkout. A version tag changes
 the application version in that checkout.

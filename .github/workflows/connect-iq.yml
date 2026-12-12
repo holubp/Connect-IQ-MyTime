@@ -33,6 +33,8 @@ jobs:
         run: node --test tests/*.test.cjs
       - name: Prepare Garmin SDK and device definitions
         run: bash ci/sdk.sh
+      - name: Load Garmin device fonts for simulator rendering
+        run: bash ci/fonts.sh
       - name: Export every target and build simulator tests with a temporary key
         run: bash ci/export.sh check "$RELEASE_TAG"
       - name: Run Monkey C tests on 240, 260 and 280 pixel devices
