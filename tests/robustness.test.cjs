@@ -356,3 +356,18 @@ test('removing the weather key stops cached fields, colour changes and late upda
     assert.notEqual(w.store.WebOrt, 'Late');
     assert.equal(w.store.WebH, 41);
 });
+
+test('automatic colours reset when an observation loses its sunrise or sunset', () => {
+    const w = start({ properties: { appid1: 'weather', sw: true } });
+    const night = { sunrise: 1797055200, sunset: 1797060000 };
+    for (const sys of [null, { sunrise: night.sunrise }, { sunset: night.sunset }]) {
+        w.onBackgroundData([{ ...conditions, sys: night }, null, 200, null]);
+        w.render();
+        assert.equal(w.MyTimeBg, 'COLOR_WHITE');
+        assert.equal(w.MyTimeFg, 'COLOR_BLACK');
+        w.onBackgroundData([{ ...conditions, sys }, null, 200, null]);
+        w.render();
+        assert.equal(w.MyTimeBg, 'COLOR_BLACK');
+        assert.equal(w.MyTimeFg, 'COLOR_WHITE');
+    }
+});

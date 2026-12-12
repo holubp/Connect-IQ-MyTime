@@ -308,20 +308,15 @@ class MyTimeView extends Ui.WatchFace {
 			dc.fillCircle(arrPos[1][ModelTyp][0],arrPos[1][ModelTyp][1], 75);
         	return;
 		} else {		
-			//FG- und BG-Farbe nach Sonnenuntergang tauschen 
-			if (sw == true && hasServiceKey(appid1)) {
-				if (isTimestamp(Ast.getValue("WebSunrise")) && isTimestamp(Ast.getValue("WebSunset"))) {
-					var swSunriseMom = new Time.Moment(Ast.getValue("WebSunrise"));
-					var swSunsetMom = new Time.Moment(Ast.getValue("WebSunset"));  
-					var swNow = new Time.Moment(Time.now().value());
-					if (swNow.greaterThan(swSunsetMom) || swNow.lessThan(swSunriseMom)) { //Also Nacht
-						MyTimeFg = Ast.getValue("BgCol");
-						MyTimeBg = Ast.getValue("FgCol"); 
-					} else {
- 						MyTimeFg = Ast.getValue("FgCol"); 
-						MyTimeBg = Ast.getValue("BgCol"); 
-					}
-				}
+			var Zeit = Time.now();
+			// Restore configured colours if a new observation omits either time.
+			if (sw == true) {
+				var sunrise = Ast.getValue("WebSunrise");
+				var sunset = Ast.getValue("WebSunset");
+				var swap = hasServiceKey(appid1) && isTimestamp(sunrise) && isTimestamp(sunset)
+					&& (Zeit.value() > sunset || Zeit.value() < sunrise);
+				MyTimeFg = Ast.getValue(swap ? "BgCol" : "FgCol");
+				MyTimeBg = Ast.getValue(swap ? "FgCol" : "BgCol");
 			}
 
 			//Display leeren
@@ -329,7 +324,6 @@ class MyTimeView extends Ui.WatchFace {
 			dc.clear();
 			
 	        // Wochentag und Zeit 
-	        var Zeit = Time.now();
 	        var Datum =  Gregorian.info(Zeit, Time.FORMAT_SHORT);
 	        
 	        var Stunde = Lang.format("$1$", [Datum.hour.format("%02d")]);
